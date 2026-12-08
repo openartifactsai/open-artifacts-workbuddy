@@ -858,6 +858,8 @@ var CALLS_CLI_OTHERWISE = `- **Command line otherwise.** Run \`{{cli}}\`: the sa
   is JSON on stdout:`;
 var CALLS_CLI_ONLY = `- **Command line.** Run \`{{cli}}\`: the same JSON arguments go in one shell-quoted argument; the answer is JSON on
   stdout:`;
+var CALLS_CLI_SKILL_DIR = `  \`<skill>\` stands for this skill's folder (the one holding this SKILL.md): put its full path there, quoted, as it
+  may hold spaces.`;
 var CALLS_CLI_EXAMPLES = `  \`\`\`bash
   {{cli}} artifact '{"action":"list","scope":"types"}'
   {{cli}} comments '{"action":"read","url":"open-artifacts://artifact/art_\u2026"}'
@@ -1155,7 +1157,7 @@ function callsSection(o) {
       body = CALLS_MCP;
       break;
     case "cli":
-      body = [CALLS_CLI_ONLY, "", CALLS_CLI_EXAMPLES, "", CALLS_CLI_ONLY_MEANS].join("\n");
+      body = [CALLS_CLI_ONLY, "", CALLS_CLI_EXAMPLES, "", ...o.cli?.includes("<skill>") ? [CALLS_CLI_SKILL_DIR, ""] : [], CALLS_CLI_ONLY_MEANS].join("\n");
       break;
     default:
       body = [CALLS_TOOLS, ownCli ? CALLS_CLI_OTHERWISE : CALLS_CLI_SKILL, "", CALLS_CLI_EXAMPLES, "", CALLS_CLI_MEANS].join("\n");
@@ -1237,11 +1239,19 @@ function skillFile(meta) {
 function skillFileKey(text, key) {
   const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   if (!match) return null;
+  let inMetadata = false;
+  let nested = null;
   for (const line of match[1].split(/\r?\n/)) {
     const kv = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line);
-    if (kv && kv[1] === key) return kv[2].trim();
+    if (kv) {
+      if (kv[1] === key) return kv[2].trim();
+      inMetadata = kv[1] === "metadata" && !kv[2].trim();
+      continue;
+    }
+    const inner = inMetadata ? /^[ \t]+([A-Za-z0-9_-]+):\s*(.*)$/.exec(line) : null;
+    if (inner && inner[1] === key && nested === null) nested = inner[2].trim();
   }
-  return null;
+  return nested;
 }
 function skillTypesSection(types) {
   if (types === null) {
@@ -2434,7 +2444,7 @@ import { join as join4, resolve as resolve3 } from "node:path";
 // packages/harness-kit/package.json
 var package_default = {
   name: "@openartifactsai/harness-kit",
-  version: "0.26.0",
+  version: "0.26.1",
   private: true,
   type: "module",
   description: "The SDK an agent app uses to integrate Open Artifacts: find or start the local daemon, hold a Harness API connection that reconnects, register the tools, take comment wakes and page opens, and follow the artifacts its sessions make.",
@@ -2445,7 +2455,7 @@ var package_default = {
     "./legacy": "./src/legacy.ts"
   },
   dependencies: {
-    "@openartifactsai/protocol": "0.26.0"
+    "@openartifactsai/protocol": "0.26.1"
   },
   sideEffects: false,
   engines: {
